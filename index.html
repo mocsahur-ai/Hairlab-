@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>HAIRLAB</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0b0f;--card:#19171f;--line:#2c2936;--fg:#fff;--mut:#a7a2b5;--ac:#9d7bff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Figtree,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+main{max-width:1100px;margin:auto;padding:16px}a{color:inherit;text-decoration:none}h1,h2,h3{font-family:Syne,system-ui,sans-serif;line-height:1.1}h1{font-size:clamp(2.2rem,9vw,4.5rem)}
+input,select,button,.btn{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+.pri{background:var(--ac);border-color:var(--ac);color:#0c0b0f;font-weight:600}#q{width:100%;border-radius:40px;padding:15px 20px;cursor:text}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.card{background:var(--card);border-radius:18px;overflow:hidden;position:relative;transition:transform .2s}.card:hover{transform:translateY(-3px)}.card b{display:block;padding:10px}
+.pic{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:linear-gradient(110deg,#19171f 30%,#2a2438 50%,#19171f 70%) 0/200% 100%;animation:s 1.6s linear infinite}.pic[src]{animation:none}
+@keyframes s{to{background-position:-200% 0}}.heart{position:absolute;top:8px;right:8px;padding:4px 11px}.on{color:var(--ac);border-color:var(--ac)}
+.tag{font-size:.8rem;border:1px solid var(--line);border-radius:20px;padding:2px 10px;color:var(--mut)}
+.ba{position:relative;max-width:480px;border-radius:18px;overflow:hidden}.ba img{width:100%;display:block}.ba img+img{position:absolute;inset:0;height:100%;object-fit:cover}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:#121117f2;border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+nav a{display:grid;justify-items:center;font-size:.75rem;color:var(--mut)}nav a.on{color:var(--ac)}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--ac);border-radius:50%;animation:r .8s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
+.err{color:#ff9a9a}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main id="app"></main><nav id="nav"></nav><script src="styles.js"></script><script>
+const S=STYLES,$=s=>document.querySelector(s),app=$('#app'),by=id=>S.find(s=>s.id===id);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+let favs=[];try{favs=JSON.parse(localStorage.favs||'[]')}catch{}
+let db;const ready=new Promise(ok=>{const r=indexedDB.open('hairlab',1);r.onupgradeneeded=()=>{r.result.createObjectStore('h',{keyPath:'t'});r.result.createObjectStore('r')};r.onsuccess=()=>{db=r.result;ok()};r.onerror=ok});
+const idb=(store,fn,mode='readonly')=>new Promise((ok,no)=>{if(!db)return no(Error('Storage unavailable'));const r=fn(db.transaction(store,mode).objectStore(store));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const dataURL=b=>new Promise(ok=>{const f=new FileReader;f.onload=()=>ok(f.result);f.readAsDataURL(b)});
+const pending={};
+function refImg(id){return pending[id]??=(async()=>{await ready;let b=await idb('r',o=>o.get(id)).catch(()=>0);if(!b){const r=await fetch('/api/image?id='+id);if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Reference image failed');b=await r.blob();idb('r',o=>o.put(b,id),'readwrite').catch(()=>{})}return dataURL(b)})().catch(e=>{delete pending[id];throw e})}
+let queue=[],busy=0;
+function pump(){while(busy<2&&queue.length){const el=queue.shift();if(!el.isConnected)continue;busy++;refImg(el.dataset.ref).then(u=>el.src=u,e=>el.alt=e.message).finally(()=>{busy--;pump()})}}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);queue.push(e.target);pump()}}),{rootMargin:'200px'});
+const watch=()=>document.querySelectorAll('img[data-ref]:not([src])').forEach(i=>io.observe(i));
+const heart=id=>`<button class="heart ${favs.includes(id)?'on':''}" data-fav="${id}" aria-label="Save">♥</button>`;
+const card=s=>`<div class="card"><a href="#s/${s.id}"><img class="pic" data-ref="${s.id}" alt="${esc(s.name)}"><b>${esc(s.name)}</b></a>${heart(s.id)}</div>`;
+const grid=l=>`<div class="grid">${l.map(card).join('')}</div>`;
+const trend=['wolf-cut','low-taper-fade-with-textured-fringe','modern-mullet','butterfly-cut','burst-fade-with-curly-top','curtains','italian-bob','bro-flow'];
+const popular=['low-taper-fade','mid-taper-fade','buzz-cut','french-crop','middle-part','slick-back','textured-fringe','pixie-cut'];
+const rank=(a,id)=>{const i=a.indexOf(id);return i<0?999:i};
+const F={q:'',length:'',texture:'',cat:'',sort:'trending',max:24};
+const hay=s=>[s.name,s.length,s.texture,s.desc,...s.tags].join(' ').toLowerCase();
+const search=()=>S.filter(s=>F.q.toLowerCase().split(/\s+/).every(w=>hay(s).includes(w))&&(!F.length||s.length===F.length)&&(!F.texture||s.texture===F.texture)&&(!F.cat||s.tags.includes(F.cat))).sort((a,b)=>F.sort==='newest'?b.n-a.n:rank(F.sort==='popular'?popular:trend,a.id)-rank(F.sort==='popular'?popular:trend,b.id)||a.n-b.n);
+const bar=()=>`<input id="q" list="sug" placeholder="Find your next hairstyle…" value="${esc(F.q)}" autocomplete="off"><datalist id="sug">${S.map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist>`;
+const sel=(k,opts,label)=>`<select data-f="${k}" aria-label="${label}"><option value="">${label}</option>${opts.map(o=>`<option ${F[k]===o?'selected':''}>${o}</option>`).join('')}</select>`;
+const cats=[['wolf cut','wolf-cut'],['fade','low-taper-fade'],['mullet','modern-mullet'],['curtains','curtains'],['textured fringe','textured-fringe'],['buzz cut','buzz-cut'],['slick back','slick-back'],['middle part','middle-part'],['bro flow','bro-flow'],['curly','curly-top'],['long','long-flow'],['short','crew-cut'],['bob','italian-bob'],['pixie','pixie-cut'],['braids and locs','box-braids']];
+const sec=(t,ids)=>`<h2>${t}</h2>${grid(ids.map(by))}`;
+function results(){const l=search();$('#res').innerHTML=`<p>${l.length} styles</p>${l.length?grid(l.slice(0,F.max)):'<p>Nothing matches. Clear a filter or try another word.</p>'}${l.length>F.max?'<div class="row"><button data-more>Show more</button></div>':''}`;watch()}
+let photo='',code='';
+async function view(){
+const [p,id]=location.hash.slice(1).split('/'),s=by(id);scrollTo(0,0);queue=[];
+if(p==='lib'){app.innerHTML=bar()+`<div class="row">${sel('length',['short','medium','long'],'Length')}${sel('texture',['straight','wavy','curly','coily'],'Texture')}${sel('cat',cats.map(c=>c[0]),'Category')}<select data-f="sort" aria-label="Sort">${['trending','popular','newest'].map(o=>`<option ${F.sort===o?'selected':''}>${o}</option>`).join('')}</select></div><div id="res"></div>`;results()}
+else if(p==='s'&&s){const sim=S.filter(x=>x!==s).sort((a,b)=>score(b,s)-score(a,s)).slice(0,6);app.innerHTML=`<div class="ba"><img class="pic" data-ref="${s.id}" alt="${esc(s.name)}">${heart(s.id)}</div><h1>${esc(s.name)}</h1><p>${esc(s.desc)}</p><div class="row">${[s.length,s.texture,...s.tags].map(t=>`<span class="tag">${t}</span>`).join('')}</div><a class="btn pri" href="#try/${s.id}">Try on yourself</a><h2>Similar styles</h2>${grid(sim)}`}
+else if(p==='try'){const c=s||by('wolf-cut');app.innerHTML=`<h1>Try on</h1><p>${esc(c.name)} · <a class="tag" href="#lib">Change style</a></p><p>Use a front-facing, well-lit photo. It is sent to Google’s Gemini API to make your preview.</p><div class="row"><input type="file" id="file" accept="image/jpeg,image/png,image/webp"><select id="color" aria-label="Hair color"><option value="keep">Keep my color</option><option>black</option><option>dark brown</option><option>blonde</option><option>copper red</option><option>silver</option></select><input id="code" type="password" placeholder="Access code, if set" value="${esc(code)}"></div><div class="ba"><img id="prev" ${photo?`src="${photo}"`:'hidden'} alt="Your photo"></div><div class="row"><button class="pri" id="go" data-id="${c.id}">Try this hairstyle</button></div><div id="out" aria-live="polite"></div>`}
+else if(p==='me'){await ready;const h=(await idb('h',o=>o.getAll()).catch(()=>[])).reverse();app.innerHTML=`<h1>My collection</h1>${favs.length?grid(favs.map(by).filter(Boolean)):'<p>Tap ♥ on any style to save it here.</p>'}<h2>My try-ons</h2><p>Tick two to four to compare.</p><div id="cmp" class="grid"></div><div class="grid">${h.map(x=>`<div class="card"><img class="pic" src="${x.after}" alt=""><b>${esc(by(x.id)?.name||x.id)}</b><div class="row"><label><input type="checkbox" data-cmp="${x.t}"> Compare</label><a class="btn" download="hairlab-${x.id}.png" href="${x.after}">Download</a><button data-del="${x.t}">Delete</button></div></div>`).join('')||'<p>No try-ons yet.</p>'}</div>`;app.hist=h}
+else app.innerHTML=`<h1>Find the cut before you get it</h1>${bar()}<div class="row"><a class="btn pri" href="#try">Upload your photo</a><a class="btn" href="#lib">Browse ${S.length} styles</a></div>${sec('Trending hairstyles',trend)}<h2>Categories</h2><div class="grid">${cats.map(([n,i])=>`<a class="card" href="#lib" data-cat="${n}"><img class="pic" data-ref="${i}" alt=""><b>${n[0].toUpperCase()+n.slice(1)}</b></a>`).join('')}</div>${sec('Popular haircuts',popular)}${sec('Featured',['hime-cut','pompadour','long-wolf-cut','360-waves'])}${sec('Newly added',S.slice(-8).map(s=>s.id))}`;
+const icons={'':'M3 11l9-8 9 8v10H3z',lib:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',try:'M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7',me:'M12 20C-4 10 6-1 12 7c6-8 16 3 0 13z'};
+$('#nav').innerHTML=Object.entries({'':'Home',lib:'Library',try:'Try on',me:'Saved'}).map(([k,v])=>`<a href="#${k}" class="${(p||'')===k?'on':''}"><svg viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>${v}</a>`).join('');watch()}
+const score=(a,b)=>a.tags.filter(t=>b.tags.includes(t)).length*3+(a.length===b.length)+(a.texture===b.texture);
+async function shrink(file){const im=await createImageBitmap(file),k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.9)}
+async function tryOn(btn){const out=$('#out'),id=btn.dataset.id,before=photo;code=$('#code').value;
+if(!before)return out.innerHTML='<p class="err">Choose a photo first.</p>';
+btn.disabled=true;out.innerHTML='<div class="spin"></div><p>Styling your hair. This can take up to a minute.</p>';
+try{const ref=await refImg(id).then(u=>shrink_url(u)).catch(()=>'');
+const r=await fetch('/api/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,photo:before,ref,code,color:$('#color').value}),signal:AbortSignal.timeout(90000)});
+const j=await r.json().catch(()=>({error:'The server took too long or rejected the upload. Try again.'}));if(!r.ok)throw Error(j.error);
+out.innerHTML=`<div class="ba"><img src="${before}" alt="Before"><img id="after" src="${j.image}" alt="After" style="clip-path:inset(0 0 0 50%)"></div><input type="range" aria-label="Before and after" style="width:100%;max-width:480px" oninput="after.style.clipPath='inset(0 0 0 '+this.value+'%)'"><p>Left is before, right is after.</p><a class="btn pri" download="hairlab-${id}.png" href="${j.image}">Download result</a>`;
+await idb('h',o=>o.put({t:Date.now(),id,after:j.image}),'readwrite').catch(()=>out.insertAdjacentHTML('beforeend','<p class="err">Could not save to history. Download it to keep it.</p>'))}
+catch(e){out.innerHTML=`<p class="err">${esc(e.name==='TimeoutError'?'Timed out. Try again.':e.message)}</p>`}btn.disabled=false}
+const shrink_url=async u=>shrink(await(await fetch(u)).blob());
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-fav],[data-more],[data-cat],[data-del],#go');if(!t)return;const d=t.dataset;
+if(d.fav){favs=favs.includes(d.fav)?favs.filter(x=>x!==d.fav):[...favs,d.fav];try{localStorage.favs=JSON.stringify(favs)}catch{}t.classList.toggle('on')}
+else if('more'in d){F.max+=24;results()}else if(d.cat){Object.assign(F,{q:'',length:'',texture:'',cat:d.cat,max:24})}else if(d.del){await idb('h',o=>o.delete(+d.del),'readwrite');view()}else tryOn(t)});
+document.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;F.max=24;if($('#res'))results();else if(by(F.q.toLowerCase().replace(/[^a-z0-9]+/g,'-')))location.hash='lib'}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='q')location.hash='lib'});
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.f){F[t.dataset.f]=t.value;F.max=24;results()}
+if(t.id==='file'&&t.files[0]){try{if(t.files[0].size>15e6)throw 0;photo=await shrink(t.files[0]);$('#prev').src=photo;$('#prev').hidden=false;$('#out').innerHTML=''}catch{$('#out').innerHTML='<p class="err">That file can’t be read. Use a JPG, PNG or WebP under 15 MB.</p>'}}
+if(t.dataset.cmp){const ids=[...document.querySelectorAll('[data-cmp]:checked')];if(ids.length>4){t.checked=false;return}$('#cmp').innerHTML=ids.length>1?ids.map(c=>{const x=app.hist.find(h=>h.t==c.dataset.cmp);return`<figure style="margin:0"><img class="pic" src="${x.after}" alt=""><figcaption>${esc(by(x.id).name)}</figcaption></figure>`}).join(''):''}});
+addEventListener('hashchange',view);view();
+</script></body></html>
